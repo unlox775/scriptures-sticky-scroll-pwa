@@ -15,6 +15,12 @@ import { renderHistoryView as renderHistoryTemplate } from "./views/historyView.
 import { renderBookmarkRibbons as renderBookmarkRibbonsTemplate } from "./views/readerView.js";
 import { escapeHtml } from "./viewUtils.js";
 import { stickyFollowDelta } from "./stickyFollow.js";
+import {
+  isAverageVelocityTooHigh,
+  shouldDisableStickyOnManualScroll,
+  SLOW_READING_THRESHOLD,
+  STICKY_FOLLOW_FAST_SCROLL_DISABLE_PX_PER_SEC,
+} from "./stickyFollowManualScroll.js";
 
 if ("scrollRestoration" in history) {
   history.scrollRestoration = "manual";
@@ -481,8 +487,6 @@ function renderChaptersView() {
 }
 
 const VELOCITY_WINDOW_MS = 30_000;
-const SLOW_READING_THRESHOLD = 188;
-const STICKY_FOLLOW_FAST_SCROLL_DISABLE_PX_PER_SEC = 900;
 const STICKY_FOLLOW_RESUME_VERSE_GAP = 80;
 const STICKY_FOLLOW_MAX_UPDATE_VERSE_JUMP = 36;
 const STICKY_FOLLOW_OUT_OF_RANGE_DISABLE_MS = 5 * 60 * 1000;
@@ -500,7 +504,7 @@ function shouldAutoFollow(anchor, meta) {
   const now = meta.timestamp;
   state.velocitySamples.push({ v: meta.velocity, ts: now });
   const avg = getAverageVelocityOverWindow();
-  if (avg > SLOW_READING_THRESHOLD) return { ok: false, reason: "average_velocity_too_high", averageVelocity: avg };
+  if (isAverageVelocityTooHigh(avg)) return { ok: false, reason: "average_velocity_too_high", averageVelocity: avg };
   if (anchor.reference === state.lastAutoReference && now - state.lastAutoBookmarkAt < 900) {
     return { ok: false, reason: "same_reference_throttled", averageVelocity: avg };
   }
@@ -611,10 +615,7 @@ function handleAnchorChange(anchor, meta) {
   const followDecision = canUpdate
     ? shouldAutoFollow(anchor, meta)
     : { ok: false, reason: "near_but_update_jump_too_large", averageVelocity: getAverageVelocityOverWindow() };
-  const isFastManualScroll = !meta?.autoScrolling && (
-    Math.abs(meta?.velocity ?? 0) > STICKY_FOLLOW_FAST_SCROLL_DISABLE_PX_PER_SEC ||
-    followDecision.reason === "average_velocity_too_high"
-  );
+  const isFastManualScroll = shouldDisableStickyOnManualScroll(meta, followDecision.reason);
   if (isFastManualScroll) {
     clearStickyFollow();
     bookmarkStatusEl.textContent = "";

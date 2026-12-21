@@ -1,0 +1,26 @@
+[2026-12-21] Dave gave two sticky-scroll tuning requests for `unlox775/scriptures-sticky-scroll-pwa`:
+
+1. **Speed curve range (8 px/s to 120 px/s):**
+   - Inspect how the current stretched scrolling speed profile is implemented on `main` (e.g. cubic/power curve, min/max constants, default/center speed, slider mapping).
+   - Keep the **same stretched scrolling profile** shape, but set the **minimum speed to 8 px/s** and the **maximum speed to 120 px/s**.
+   - Preserve the existing px/s label formatting (whole numbers shown plainly without decimals; otherwise two decimals; do not snap the underlying speed value).
+
+2. **3x less sensitive manual-scroll sticky-drop ("stop being sticky"):**
+   - Inspect how manual scrolling currently disables sticky-follow (causing the bookmark to lose its green sticky glow).
+   - Make that trigger **3x less sensitive** so normal/slight manual scrolling while reading does not accidentally lose the green sticky glow on the bookmark, while a genuinely fast fling still drops sticky-follow. Auto-scroll must remain exempt from disabling sticky-follow, and the sticky ribbon must still stay clamped on screen while sticky and bounce verse-to-verse.
+
+Constraints & verification:
+- Keep the change tightly scoped to these two scroll-tuning behaviors. Do NOT mix in theme/parchment/look polish, and be careful not to break the infinite scroller.
+- Add or update automated tests covering:
+  - Speed curve endpoints (min = 8 px/s, max = 120 px/s) and stretched profile behavior.
+  - Manual-scroll sticky-drop threshold (~3x less sensitive: moderate reading scrolls keep sticky-follow active; a genuinely fast fling still drops it; auto-scroll stays exempt).
+- Run the full test suite and build (`npm test` / `vite build` or whatever the repo uses) to make sure everything passes cleanly.
+- Visually verify in a headless browser at iPhone viewport (390×844) and capture screenshots showing the speed control at min (`8 px/s`) and max (`120 px/s`) and the bookmark keeping its green sticky glow during gentle manual scroll. Include the screenshots in the draft PR body (and reference their paths in your final report so they are copied out).
+- Open a **draft** PR on GitHub with the changes, test results, and screenshots. Do not merge it yet.
+
+In your final report, include:
+- The PR URL.
+- Before vs. after speed formula/constants (including min, midpoint, max).
+- Before vs. after sticky-drop sensitivity threshold(s) and how they work.
+- Test and build results.
+- Paths to the iPhone verification screenshots.

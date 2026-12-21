@@ -3,32 +3,34 @@ import { initializeWakeLock, setWakeLockActive } from "./wakeLock.js";
 const MANUAL_SCROLL_CANCEL_PX = 12;
 const AUTO_SCROLL_SPEED_KEY = "scripture-pwa-auto-scroll-speed-v1";
 
-const SPEED_MIN = 0;
-const SPEED_MAX = 160;
+export const SPEED_MIN = 8;
+export const SPEED_MAX = 120;
+const SPEED_SPAN = SPEED_MAX - SPEED_MIN;
 
 // Clamp a saved speed to the slider range; keep fractional values as-is.
 // Do not snap to the old 4 px/s grid.
 export function normalizeSpeed(speed, fallback = 20) {
   const n = Number(speed);
-  if (!Number.isFinite(n) || n < 0) return fallback;
-  return Math.min(SPEED_MAX, Math.max(SPEED_MIN, n));
+  if (!Number.isFinite(n) || n < SPEED_MIN) return fallback;
+  return Math.min(SPEED_MAX, n);
 }
 
-// Cubic mapping: speed = 160 * t^3 (t in [0,1])
-// The first half of the control is fine-grained around typical reading speeds:
-//   t=0 (top) 0 px/s, t=0.5 (middle) 20 px/s, t=1 (bottom) 160 px/s.
+// Cubic stretched mapping: speed = min + span * t^3 (t in [0,1])
+// Fine-grained control at the slow end of the range:
+//   t=0 (top) 8 px/s, t=0.5 ~22 px/s, t=1 (bottom) 120 px/s.
 export function sliderToSpeed(t) {
   const n = Number(t);
   if (!Number.isFinite(n)) return SPEED_MIN;
   const clamped = Math.min(1, Math.max(0, n));
-  return SPEED_MAX * Math.pow(clamped, 3);
+  return SPEED_MIN + SPEED_SPAN * Math.pow(clamped, 3);
 }
 
-// Inverse: t = (speed / 160)^(1/3). A saved 20 px/s places the thumb at center.
+// Inverse: t = ((speed - min) / span)^(1/3).
 export function speedToSlider(speed) {
   const n = Number(speed);
-  if (!Number.isFinite(n) || n <= 0) return 0;
-  return Math.pow(Math.min(SPEED_MAX, n) / SPEED_MAX, 1 / 3);
+  if (!Number.isFinite(n) || n <= SPEED_MIN) return 0;
+  const clamped = Math.min(SPEED_MAX, n);
+  return Math.pow((clamped - SPEED_MIN) / SPEED_SPAN, 1 / 3);
 }
 
 // Integers show no decimals; anything else shows exactly two (Nov 2, 2026 rule).
@@ -156,7 +158,7 @@ export class AutoScrollController {
         <span class="auto-scroll-speed-value" data-auto-speed>${formatSpeedLabel(this.speed)}</span>
       </div>
       <div class="auto-scroll-strip" data-auto-strip role="slider" aria-label="Scroll speed"
-        aria-orientation="vertical" aria-valuemin="0" aria-valuemax="160">
+        aria-orientation="vertical" aria-valuemin="${SPEED_MIN}" aria-valuemax="${SPEED_MAX}">
         <div class="auto-scroll-track"></div>
         <div class="auto-scroll-thumb" data-auto-thumb></div>
       </div>
